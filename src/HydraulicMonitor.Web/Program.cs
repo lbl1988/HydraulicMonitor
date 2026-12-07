@@ -12,9 +12,29 @@ using HydraulicMonitor.Infrastructure.Database;
 using HydraulicMonitor.Infrastructure.Repositories;
 using HydraulicMonitor.Web.Components;
 using HydraulicMonitor.Web.Services;
+using Microsoft.AspNetCore.HttpOverrides;
 using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// 端口：Render 等云平台注入 PORT 环境变量；本地默认 8080，监听所有网卡
+var port = Environment.GetEnvironmentVariable("PORT");
+if (!string.IsNullOrWhiteSpace(port))
+{
+    builder.WebHost.UseUrls($"http://0.0.0.0:{port}");
+}
+else
+{
+    builder.WebHost.UseUrls("http://0.0.0.0:8080");
+}
+
+// 反向代理（Render/Nginx 在边缘终止 TLS）：信任 X-Forwarded-For/Proto，避免生成错误的重定向地址
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
 
 // 日志：控制台 + 文件（跨平台，目录随应用走）
 Log.Logger = new LoggerConfiguration()
@@ -92,8 +112,12 @@ if (!app.Environment.IsDevelopment())
     app.UseExceptionHandler("/Error", createScopeForErrors: true);
 }
 
+app.UseForwardedHeaders();
 app.UseStaticFiles();
 app.UseAntiforgery();
+
+// 健康检查（Render healthCheckPath 用）
+app.MapGet("/health", () => Results.Ok(new { status = "ok", utc = DateTimeOffset.UtcNow }));
 
 app.MapRazorComponents<App>()
     .AddInteractiveServerRenderMode();

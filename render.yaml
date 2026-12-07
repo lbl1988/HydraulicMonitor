@@ -1,0 +1,21 @@
+# Render Blueprint：在 Render 控制台 New → Blueprint，选择本仓库即可一键创建
+services:
+  - type: web
+    name: hydraulic-monitor
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: ASPNETCORE_ENVIRONMENT
+        value: Production
+      - key: DOTNET_gcServer
+        value: "0"
+      # 演示用模拟数据源；接真实 PLC 改为 false 并配置 IP（需 Render 能连通 PLC 的 102 端口）
+      - key: Plc__UseFake
+        value: "true"
+      # 注意：免费层为临时文件系统，重新部署/休眠唤醒后 SQLite 数据会重置。
+      # 需要持久化时升级付费实例并挂载 Persistent Disk 到 /app/Data。
+      - key: Database__Path
+        value: /app/Data/hydraulic.db
