@@ -1,0 +1,54 @@
+<Window x:Class="HydraulicMonitor.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="clr-namespace:HydraulicMonitor.App.ViewModels"
+        xmlns:views="clr-namespace:HydraulicMonitor.App.Views"
+        Title="液压站监控系统" Height="760" Width="1200"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <!-- 按 ViewModel 类型映射到对应 View -->
+        <DataTemplate DataType="{x:Type vm:LoginViewModel}">
+            <views:LoginView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:MonitorViewModel}">
+            <views:MonitorView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AlarmsViewModel}">
+            <views:AlarmsView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:HistoryViewModel}">
+            <views:HistoryView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
+            <views:SettingsView/>
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:UsersViewModel}">
+            <views:UsersView/>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel>
+        <!-- 顶部导航栏（登录后显示） -->
+        <Border DockPanel.Dock="Top" Background="#263238" Padding="8"
+                Visibility="{Binding IsLoggedIn, Converter={StaticResource BoolToVis}}">
+            <DockPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Left">
+                    <TextBlock Text="液压站监控" Foreground="White" FontWeight="Bold"
+                               FontSize="16" VerticalAlignment="Center" Margin="4,0,16,0"/>
+                    <Button Content="主监控" Command="{Binding NavigateMonitorCommand}"/>
+                    <Button Content="报警" Command="{Binding NavigateAlarmsCommand}"/>
+                    <Button Content="历史查询" Command="{Binding NavigateHistoryCommand}"/>
+                    <Button Content="阈值设置" Command="{Binding NavigateSettingsCommand}"/>
+                    <Button Content="用户管理" Command="{Binding NavigateUsersCommand}"/>
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding StatusText}" Foreground="White" VerticalAlignment="Center" Margin="8,0"/>
+                    <Button Content="注销" Command="{Binding LogoutCommand}"/>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 主内容区：按 CurrentPage 的 ViewModel 类型自动选择 DataTemplate -->
+        <ContentControl Content="{Binding CurrentPage}"/>
+    </DockPanel>
+</Window>

@@ -1,0 +1,59 @@
+<UserControl x:Class="HydraulicMonitor.App.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="16" MaxWidth="480">
+            <TextBlock Text="报警阈值设置（DB2.HmiConfig）" FontSize="18" FontWeight="Bold" Margin="0,0,0,12"/>
+            <TextBlock Text="仅工程师及以上角色可下发。断线期间禁止下发；低于建议回差需强制确认。"
+                       Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,12"/>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <TextBlock Text="压力上限 (MPa)"/>
+                    <TextBox Text="{Binding PressureHi, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}"/>
+                    <TextBlock Text="温度上限 (℃)" Margin="0,8,0,0"/>
+                    <TextBox Text="{Binding TemperatureHi, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}"/>
+                    <TextBlock Text="液位下限 (%)" Margin="0,8,0,0"/>
+                    <TextBox Text="{Binding LevelLo, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                    <TextBlock Text="压力恢复值 (MPa)"/>
+                    <TextBox Text="{Binding PressureHiClear, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}"/>
+                    <TextBlock Text="温度恢复值 (℃)" Margin="0,8,0,0"/>
+                    <TextBox Text="{Binding TemperatureHiClear, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}"/>
+                    <TextBlock Text="液位恢复值 (%)" Margin="0,8,0,0"/>
+                    <TextBox Text="{Binding LevelLoClear, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEdit}"/>
+                </StackPanel>
+            </Grid>
+
+            <TextBlock Margin="0,12,0,0">
+                <Run Text="当前 ConfigVersion："/><Run Text="{Binding ConfigVersion}" FontWeight="Bold"/>
+            </TextBlock>
+
+            <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                <Button Content="重新加载" Command="{Binding LoadCommand}"/>
+                <Button Content="下发到 PLC" Command="{Binding SubmitCommand}" CommandParameter="False"
+                        IsEnabled="{Binding CanEdit}" Background="#1976D2" Foreground="White"/>
+                <Button Content="强制下发（忽略回差警告）" Command="{Binding SubmitCommand}" CommandParameter="True"
+                        IsEnabled="{Binding CanEdit}"/>
+            </StackPanel>
+
+            <TextBlock Text="{Binding StatusText}" Foreground="#C62828" TextWrapping="Wrap" Margin="0,12,0,0"/>
+
+            <Separator Margin="0,20"/>
+            <TextBlock Text="按月归档（规格书 8.4）" FontSize="16" FontWeight="Bold" Margin="0,0,0,8"/>
+            <TextBlock Text="将该月实时数据与已恢复报警搬运到 Data/Archive/Hydraulic_yyyyMM.db 并从主库删除。归档文件已存在时拒绝覆盖。"
+                       Foreground="Gray" TextWrapping="Wrap" Margin="0,0,0,8"/>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="月份 (yyyy-MM)" VerticalAlignment="Center"/>
+                <TextBox Text="{Binding ArchiveMonth, UpdateSourceTrigger=PropertyChanged}" Width="100"/>
+                <Button Content="执行归档" Command="{Binding ArchiveCommand}" IsEnabled="{Binding CanEdit}"/>
+            </StackPanel>
+            <TextBlock Text="{Binding ArchiveStatus}" Foreground="#C62828" TextWrapping="Wrap" Margin="0,8,0,0"/>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -1,0 +1,53 @@
+<UserControl x:Class="HydraulicMonitor.App.Views.AlarmsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="2*"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="3*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <Button Content="刷新" Command="{Binding RefreshCommand}" DockPanel.Dock="Right"/>
+            <TextBlock Text="活动报警（未恢复）" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+        </DockPanel>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding OpenAlarms}"
+                  SelectedItem="{Binding SelectedOpen}" AutoGenerateColumns="False"
+                  IsReadOnly="True" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="报警代码" Binding="{Binding AlarmCode}" Width="140"/>
+                <DataGridTextColumn Header="级别" Binding="{Binding Level}" Width="50"/>
+                <DataGridTextColumn Header="内容" Binding="{Binding Message}" Width="*"/>
+                <DataGridTextColumn Header="触发值" Binding="{Binding TriggerValue}" Width="80"/>
+                <DataGridTextColumn Header="阈值" Binding="{Binding Threshold}" Width="80"/>
+                <DataGridTextColumn Header="发生时间(UTC)" Binding="{Binding RaisedAt}" Width="170"/>
+                <DataGridTextColumn Header="确认人" Binding="{Binding AckedBy}" Width="90"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <DockPanel Grid.Row="2" Margin="0,8">
+            <Button Content="确认选中报警" Command="{Binding AcknowledgeCommand}" DockPanel.Dock="Right"/>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="确认人：" VerticalAlignment="Center"/>
+                <TextBox Text="{Binding AckUser, UpdateSourceTrigger=PropertyChanged}" Width="140"/>
+            </StackPanel>
+        </DockPanel>
+
+        <DataGrid Grid.Row="3" ItemsSource="{Binding HistoryAlarms}"
+                  AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="报警代码" Binding="{Binding AlarmCode}" Width="140"/>
+                <DataGridTextColumn Header="内容" Binding="{Binding Message}" Width="*"/>
+                <DataGridTextColumn Header="发生(UTC)" Binding="{Binding RaisedAt}" Width="170"/>
+                <DataGridTextColumn Header="恢复(UTC)" Binding="{Binding ClearedAt}" Width="170"/>
+                <DataGridTextColumn Header="关闭原因" Binding="{Binding CloseReason}" Width="100"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="4" Text="{Binding StatusText}" Foreground="Gray" Margin="0,8,0,0"/>
+    </Grid>
+</UserControl>

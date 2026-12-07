@@ -1,0 +1,40 @@
+<UserControl x:Class="HydraulicMonitor.App.Views.HistoryView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="12">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,8">
+            <TextBlock Text="从" VerticalAlignment="Center"/>
+            <DatePicker SelectedDate="{Binding From}" Margin="4"/>
+            <TextBlock Text="到" VerticalAlignment="Center"/>
+            <DatePicker SelectedDate="{Binding To}" Margin="4"/>
+            <Button Content="查询" Command="{Binding QueryCommand}"/>
+            <Button Content="导出 CSV" Command="{Binding ExportCsvCommand}"/>
+            <Button Content="导出 Excel" Command="{Binding ExportExcelCommand}"/>
+            <Button Content="取消" Command="{Binding CancelExportCommand}"
+                    Visibility="{Binding IsExporting, Converter={StaticResource BoolToVis}}"/>
+            <ProgressBar Value="{Binding ExportProgress}" Maximum="1" Width="140" Height="10"
+                         VerticalAlignment="Center" Margin="8,0"
+                         Visibility="{Binding IsExporting, Converter={StaticResource BoolToVis}}"/>
+        </StackPanel>
+
+        <DataGrid Grid.Row="1" ItemsSource="{Binding Rows}" AutoGenerateColumns="False" IsReadOnly="True">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="时间(UTC)" Binding="{Binding TsUtc}" Width="180"/>
+                <DataGridTextColumn Header="压力(MPa)" Binding="{Binding Pressure}" Width="100"/>
+                <DataGridTextColumn Header="温度(℃)" Binding="{Binding Temperature}" Width="100"/>
+                <DataGridTextColumn Header="液位(%)" Binding="{Binding Level}" Width="80"/>
+                <DataGridTextColumn Header="泵运行" Binding="{Binding PumpRunning}" Width="80"/>
+                <DataGridTextColumn Header="质量" Binding="{Binding Quality}" Width="60"/>
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <TextBlock Grid.Row="2" Text="{Binding StatusText}" Foreground="Gray" Margin="0,8,0,0"
+                   TextWrapping="Wrap"/>
+    </Grid>
+</UserControl>
