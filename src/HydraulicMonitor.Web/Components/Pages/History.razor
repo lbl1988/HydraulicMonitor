@@ -17,7 +17,7 @@
             <label class="form-label small mb-1">到</label>
             <input type="datetime-local" class="form-control" @bind="_to" />
         </div>
-        <button class="btn btn-primary" @onclick="Query" disabled="_busy">查询</button>
+        <button class="btn btn-primary" @onclick="Query" disabled="@_busy">查询</button>
         <button class="btn btn-success" @onclick="Export" disabled="@(_rows.Count == 0 || _exporting)">导出 Excel</button>
         @if (_exporting)
         {
