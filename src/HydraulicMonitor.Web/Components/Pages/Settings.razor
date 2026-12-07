@@ -1,0 +1,166 @@
+@page "/settings"
+@inject IPlcDriver Driver
+@inject ThresholdWriteService ThresholdWriter
+@inject HydraulicMonitor.Application.Archiving.ArchiveService ArchiveService
+@inject WebSession Session
+
+<PageTitle>阈值设置 - 液压站监控系统</PageTitle>
+
+<h4>报警阈值设置（DB2.HmiConfig）</h4>
+<p class="text-muted small">仅工程师及以上角色可下发。断线期间禁止下发；低于建议回差需强制确认。</p>
+
+<div class="panel" style="max-width:860px">
+    <div class="row g-3">
+        <div class="col-md-6">
+            <label class="form-label">压力上限 (MPa)</label>
+            <input class="form-control" @bind="_pressureHi" disabled="@(!CanEdit)" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">压力恢复值 (MPa)</label>
+            <input class="form-control" @bind="_pressureHiClear" disabled="@(!CanEdit)" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">温度上限 (℃)</label>
+            <input class="form-control" @bind="_tempHi" disabled="@(!CanEdit)" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">温度恢复值 (℃)</label>
+            <input class="form-control" @bind="_tempHiClear" disabled="@(!CanEdit)" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">液位下限 (%)</label>
+            <input class="form-control" @bind="_levelLo" disabled="@(!CanEdit)" />
+        </div>
+        <div class="col-md-6">
+            <label class="form-label">液位恢复值 (%)</label>
+            <input class="form-control" @bind="_levelLoClear" disabled="@(!CanEdit)" />
+        </div>
+    </div>
+
+    <div class="mt-3 small text-muted">当前 ConfigVersion：@(_configVersion?.ToString() ?? "--")　PLC 状态：@Driver.ConnectionState</div>
+
+    <div class="mt-2 d-flex gap-2">
+        <button class="btn btn-outline-secondary" @onclick="Load" disabled="_busy">重新加载</button>
+        @if (CanEdit)
+        {
+            <button class="btn btn-primary" @onclick="() => Submit(false)" disabled="_busy">下发到 PLC</button>
+            <button class="btn btn-warning" @onclick="() => Submit(true)" disabled="_busy">强制下发（忽略回差警告）</button>
+        }
+    </div>
+
+    @if (_errors.Count > 0)
+    {
+        <div class="alert alert-danger mt-3 py-2 small">
+            @foreach (var e in _errors) { <div>@e</div> }
+        </div>
+    }
+    @if (_warnings.Count > 0)
+    {
+        <div class="alert alert-warning mt-3 py-2 small">
+            @foreach (var w in _warnings) { <div>@w</div> }
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="small mt-2 text-success">@_message</div>
+    }
+</div>
+
+@if (CanEdit)
+{
+    <h5 class="mt-4">按月归档</h5>
+    <p class="text-muted small">将该月实时数据与已恢复报警搬运到 Data/Archive/Hydraulic_yyyyMM.db 并从主库删除。归档文件已存在时拒绝覆盖。</p>
+    <div class="panel" style="max-width:860px">
+        <div class="d-flex gap-2 align-items-end">
+            <div>
+                <label class="form-label small mb-1">月份</label>
+                <input type="text" class="form-control" placeholder="yyyy-MM" @bind="_archiveMonth" />
+            </div>
+            <button class="btn btn-outline-primary" @onclick="DoArchive" disabled="_busy">执行归档</button>
+        </div>
+        @if (!string.IsNullOrEmpty(_archiveMessage))
+        {
+            <div class="small mt-2 @(_archiveError ? "text-danger" : "text-success")">@_archiveMessage</div>
+        }
+    </div>
+}
+
+@code {
+    private double _pressureHi, _pressureHiClear, _tempHi, _tempHiClear;
+    private int _levelLo, _levelLoClear;
+    private short? _configVersion;
+    private bool _busy;
+    private string? _message;
+    private readonly List<string> _errors = new();
+    private readonly List<string> _warnings = new();
+    private string _archiveMonth = $"{DateTime.Now:yyyy-MM}";
+    private string? _archiveMessage;
+    private bool _archiveError;
+
+    private bool CanEdit => Session.Current?.HasPermission(Permission.WriteThresholds) == true;
+
+    protected override async Task OnInitializedAsync() => await Load();
+
+    private async Task Load()
+    {
+        _message = null;
+        try
+        {
+            var t = await Driver.ReadThresholdsAsync();
+            _pressureHi = t.PressureHi; _pressureHiClear = t.PressureHiClear;
+            _tempHi = t.TemperatureHi; _tempHiClear = t.TemperatureHiClear;
+            _levelLo = t.LevelLo; _levelLoClear = t.LevelLoClear;
+            _configVersion = t.ConfigVersion;
+        }
+        catch (Exception ex)
+        {
+            _errors.Clear();
+            _errors.Add($"读取 PLC 阈值失败：{ex.Message}");
+        }
+    }
+
+    private async Task Submit(bool force)
+    {
+        _busy = true;
+        _message = null;
+        _errors.Clear();
+        _warnings.Clear();
+        try
+        {
+            var desired = new PlcThresholds(_pressureHi, _pressureHiClear, _tempHi, _tempHiClear,
+                _levelLo, _levelLoClear, ConfigVersion: 0);
+            var written = await ThresholdWriter.WriteAsync(desired, Session.Current!.UserName, force);
+            _configVersion = written.ConfigVersion;
+            _message = $"下发成功，ConfigVersion={written.ConfigVersion}，回读校验一致。";
+        }
+        catch (ThresholdValidationException ex)
+        {
+            _errors.AddRange(ex.Errors);
+            _warnings.AddRange(ex.Warnings);
+            if (ex.NeedsConfirmation) _warnings.Add("如确认风险，请使用「强制下发」。");
+        }
+        catch (Exception ex)
+        {
+            _errors.Add(ex.Message);
+        }
+        finally { _busy = false; }
+    }
+
+    private async Task DoArchive()
+    {
+        _busy = true;
+        _archiveMessage = null;
+        _archiveError = false;
+        try
+        {
+            var parts = _archiveMonth.Split('-');
+            var result = await ArchiveService.ArchiveMonthAsync(
+                int.Parse(parts[0]), int.Parse(parts[1]),
+                Path.Combine(AppContext.BaseDirectory, "Data", "Archive"),
+                Session.Current!.UserName);
+            _archiveMessage = $"归档完成：实时数据 {result.RealTimeRows} 行、报警 {result.AlarmRows} 行 → {result.ArchiveFilePath}";
+        }
+        catch (Exception ex) { _archiveMessage = ex.Message; _archiveError = true; }
+        finally { _busy = false; }
+    }
+}

@@ -23,6 +23,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HydraulicMonitor.Integratio
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HydraulicMonitor.UnitTests", "tests\HydraulicMonitor.UnitTests\HydraulicMonitor.UnitTests.csproj", "{856E3ADC-2DBF-47BC-A9C4-A0BDF713B81F}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HydraulicMonitor.Web", "src\HydraulicMonitor.Web\HydraulicMonitor.Web.csproj", "{47D85220-AC11-4225-BDCB-575185F53E9A}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -64,6 +66,10 @@ Global
 		{856E3ADC-2DBF-47BC-A9C4-A0BDF713B81F}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{856E3ADC-2DBF-47BC-A9C4-A0BDF713B81F}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{856E3ADC-2DBF-47BC-A9C4-A0BDF713B81F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{47D85220-AC11-4225-BDCB-575185F53E9A}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{47D85220-AC11-4225-BDCB-575185F53E9A}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{47D85220-AC11-4225-BDCB-575185F53E9A}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{47D85220-AC11-4225-BDCB-575185F53E9A}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{502920B4-D6EE-49FC-9F51-F3C70C2472DC} = {9F751F00-4FF6-4A1D-A7F7-486C47D7DC6B}
@@ -74,5 +80,6 @@ Global
 		{0E42877C-5FD5-4FD8-9FBE-FEABD0D27179} = {9F751F00-4FF6-4A1D-A7F7-486C47D7DC6B}
 		{1A6D2C1B-4F00-4F4A-833A-A5662B519490} = {9CF1C95D-E0D6-4AD0-B7C7-6F9482C63506}
 		{856E3ADC-2DBF-47BC-A9C4-A0BDF713B81F} = {9CF1C95D-E0D6-4AD0-B7C7-6F9482C63506}
+		{47D85220-AC11-4225-BDCB-575185F53E9A} = {9F751F00-4FF6-4A1D-A7F7-486C47D7DC6B}
 	EndGlobalSection
 EndGlobal

@@ -1,0 +1,57 @@
+@using System.Text
+
+@* 轻量 SVG 双折线趋势：压力 0~40 MPa（蓝）/ 温度 0~100 ℃（橙），600 点容量自左向右延伸 *@
+<div class="trend-wrap">
+    <svg viewBox="0 0 @Width @Height" preserveAspectRatio="none" class="trend-svg">
+        @for (var g = 1; g < 4; g++)
+        {
+            <line x1="0" y1="@(Height / 4 * g)" x2="@Width" y2="@(Height / 4 * g)" class="grid-line" />
+        }
+        @if (_pressurePoints.Length > 0)
+        {
+            <polyline points="@_pressurePoints" class="line-pressure" />
+        }
+        @if (_tempPoints.Length > 0)
+        {
+            <polyline points="@_tempPoints" class="line-temp" />
+        }
+    </svg>
+    <div class="trend-legend">
+        <span class="legend-pressure">压力 @LatestPressure MPa</span>
+        <span class="legend-temp">温度 @LatestTemp ℃</span>
+    </div>
+</div>
+
+@code {
+    private const int Capacity = 600;
+    private const double Width = 1000;
+    private const double Height = 240;
+
+    [Parameter] public IReadOnlyList<double> PressurePoints { get; set; } = Array.Empty<double>();
+    [Parameter] public IReadOnlyList<double> TempPoints { get; set; } = Array.Empty<double>();
+
+    private string _pressurePoints = "";
+    private string _tempPoints = "";
+    private string LatestPressure => PressurePoints.Count > 0 ? PressurePoints[^1].ToString("F2") : "--";
+    private string LatestTemp => TempPoints.Count > 0 ? TempPoints[^1].ToString("F1") : "--";
+
+    protected override void OnParametersSet()
+    {
+        _pressurePoints = BuildPoints(PressurePoints, 0, 40);
+        _tempPoints = BuildPoints(TempPoints, 0, 100);
+    }
+
+    private static string BuildPoints(IReadOnlyList<double> values, double min, double max)
+    {
+        if (values.Count == 0) return "";
+        var sb = new StringBuilder(values.Count * 12);
+        for (var i = 0; i < values.Count; i++)
+        {
+            var x = i / (double)(Capacity - 1) * Width;
+            var ratio = Math.Clamp((values[i] - min) / (max - min), 0, 1);
+            var y = Height - ratio * (Height - 10) - 5;
+            sb.Append(x.ToString("F1")).Append(',').Append(y.ToString("F1")).Append(' ');
+        }
+        return sb.ToString();
+    }
+}

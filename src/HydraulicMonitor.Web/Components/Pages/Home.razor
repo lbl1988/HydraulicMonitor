@@ -1,0 +1,127 @@
+@page "/"
+@implements IDisposable
+@inject MonitorService Monitor
+@inject IAlarmRepository AlarmRepo
+
+<PageTitle>主监控 - 液压站监控系统</PageTitle>
+
+@if (_activeAlarms.Count > 0)
+{
+    <div class="alarm-banner">
+        <strong>活动报警 @_activeAlarms.Count 条：</strong>
+        @string.Join("；", _activeAlarms.Take(3).Select(a => a.Message))
+        @if (_activeAlarms.Count > 3)
+        {
+            <span> …</span>
+        }
+        <a href="alarms" class="alarm-banner-link">前往处理 →</a>
+    </div>
+}
+
+<div class="card-row">
+    <div class="metric-card">
+        <div class="metric-title">系统压力</div>
+        <div class="metric-value text-pressure">@Fmt(_snap?.PressureMpa, "F2") <small>MPa</small></div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-title">油温</div>
+        <div class="metric-value text-temp">@Fmt(_snap?.TemperatureC, "F1") <small>℃</small></div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-title">油箱液位</div>
+        <div class="metric-value text-level">@(_snap?.LevelPercent.ToString() ?? "--") <small>%</small></div>
+        <div class="level-bar"><div class="level-fill" style="width:@(_snap?.LevelPercent ?? 0)%"></div></div>
+    </div>
+    <div class="metric-card">
+        <div class="metric-title">设备状态</div>
+        <div class="status-line"><span class="dot @(_snap?.PumpRunning == true ? "dot-green" : "dot-gray")"></span>液压泵@(_snap?.PumpRunning == true ? "运行中" : "已停止")</div>
+        <div class="status-line"><span class="dot @(Monitor.ConnectionState == PlcConnectionState.Connected ? "dot-green" : "dot-red")"></span>PLC @ConnectionText</div>
+        @if (_snap?.PumpFault == true)
+        {
+            <div class="status-line text-danger"><span class="dot dot-red"></span>泵故障</div>
+        }
+    </div>
+</div>
+
+<div class="panel">
+    <div class="panel-title">10 分钟趋势（压力 0~40 MPa / 温度 0~100 ℃，1s 粒度）</div>
+    <SvgTrend PressurePoints="_pressure" TempPoints="_temp" />
+</div>
+
+@code {
+    private const int Capacity = 600;
+    private PlcSnapshot? _snap;
+    private readonly List<double> _pressure = new();
+    private readonly List<double> _temp = new();
+    private IReadOnlyList<AlarmEventRow> _activeAlarms = Array.Empty<AlarmEventRow>();
+    private PeriodicTimer? _alarmTimer;
+    private CancellationTokenSource? _cts;
+
+    private string ConnectionText => Monitor.ConnectionState switch
+    {
+        PlcConnectionState.Connected => "已连接",
+        PlcConnectionState.Connecting => "连接中",
+        PlcConnectionState.Faulted => "故障",
+        _ => "未连接",
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        _snap = Monitor.LastSnapshot;
+        Monitor.SnapshotReceived += OnSnapshot;
+        await RefreshAlarms();
+
+        _cts = new CancellationTokenSource();
+        _alarmTimer = new PeriodicTimer(TimeSpan.FromSeconds(2));
+        _ = PollAlarms(_cts.Token);
+    }
+
+    private void OnSnapshot(object? sender, PlcSnapshot s)
+    {
+        _ = InvokeAsync(() =>
+        {
+            _snap = s;
+            if (s.Quality == PlcSampleQuality.Good)
+            {
+                AddPoint(_pressure, s.PressureMpa);
+                AddPoint(_temp, s.TemperatureC);
+            }
+            StateHasChanged();
+        });
+    }
+
+    private static void AddPoint(List<double> list, double value)
+    {
+        list.Add(value);
+        if (list.Count > Capacity) list.RemoveAt(0);
+    }
+
+    private async Task PollAlarms(CancellationToken ct)
+    {
+        try
+        {
+            while (await _alarmTimer!.WaitForNextTickAsync(ct))
+            {
+                await RefreshAlarms();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task RefreshAlarms()
+    {
+        var rows = await AlarmRepo.QueryOpenAsync();
+        _activeAlarms = rows.OrderByDescending(r => r.Level).ThenByDescending(r => r.RaisedAt).ToList();
+    }
+
+    private static string Fmt(double? value, string format) => value?.ToString(format) ?? "--";
+
+    public void Dispose()
+    {
+        Monitor.SnapshotReceived -= OnSnapshot;
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _alarmTimer?.Dispose();
+    }
+}

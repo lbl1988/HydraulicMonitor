@@ -1,0 +1,124 @@
+@page "/alarms"
+@implements IDisposable
+@inject IAlarmRepository AlarmRepo
+@inject WebSession Session
+
+<PageTitle>报警 - 液压站监控系统</PageTitle>
+
+<h4>报警中心</h4>
+
+<div class="panel">
+    <div class="panel-title">活动报警（@_active.Count 条）</div>
+    <table class="table table-sm table-hover">
+        <thead><tr><th>代码</th><th>级别</th><th>消息</th><th>触发值</th><th>阈值</th><th>发生时间</th><th>确认</th><th></th></tr></thead>
+        <tbody>
+            @foreach (var a in _active)
+            {
+                <tr class="@(a.Level == 1 ? "row-level1" : "row-level2")">
+                    <td>@a.AlarmCode</td>
+                    <td>@(a.Level == 1 ? "一级" : "二级")</td>
+                    <td>@a.Message</td>
+                    <td>@a.TriggerValue?.ToString("F2")</td>
+                    <td>@a.Threshold?.ToString("F2")</td>
+                    <td>@Local(a.RaisedAt)</td>
+                    <td>@(a.AckedBy is null ? "未确认" : $"{a.AckedBy} {Local(a.AckedAt)}")</td>
+                    <td>
+                        @if (a.AckedBy is null)
+                        {
+                            <button class="btn btn-sm btn-outline-primary" @onclick="() => Ack(a.AlarmCode)">确认</button>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (_active.Count == 0)
+            {
+                <tr><td colspan="8" class="text-muted text-center">当前无活动报警</td></tr>
+            }
+        </tbody>
+    </table>
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="text-success small">@_message</div>
+    }
+</div>
+
+<div class="panel">
+    <div class="panel-title">近 7 天历史（@_history.Count 条）</div>
+    <table class="table table-sm">
+        <thead><tr><th>代码</th><th>级别</th><th>消息</th><th>发生时间</th><th>恢复时间</th><th>恢复值</th><th>关闭原因</th><th>确认人</th></tr></thead>
+        <tbody>
+            @foreach (var a in _history.Take(200))
+            {
+                <tr>
+                    <td>@a.AlarmCode</td>
+                    <td>@(a.Level == 1 ? "一级" : "二级")</td>
+                    <td>@a.Message</td>
+                    <td>@Local(a.RaisedAt)</td>
+                    <td>@Local(a.ClearedAt)</td>
+                    <td>@a.ClearValue?.ToString("F2")</td>
+                    <td>@a.CloseReason</td>
+                    <td>@a.AckedBy</td>
+                </tr>
+            }
+            @if (_history.Count == 0)
+            {
+                <tr><td colspan="8" class="text-muted text-center">暂无历史报警</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@code {
+    private IReadOnlyList<AlarmEventRow> _active = Array.Empty<AlarmEventRow>();
+    private IReadOnlyList<AlarmEventRow> _history = Array.Empty<AlarmEventRow>();
+    private string? _message;
+    private PeriodicTimer? _timer;
+    private CancellationTokenSource? _cts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await Refresh();
+        _cts = new CancellationTokenSource();
+        _timer = new PeriodicTimer(TimeSpan.FromSeconds(3));
+        _ = Poll(_cts.Token);
+    }
+
+    private async Task Poll(CancellationToken ct)
+    {
+        try
+        {
+            while (await _timer!.WaitForNextTickAsync(ct))
+            {
+                await Refresh();
+                await InvokeAsync(StateHasChanged);
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task Refresh()
+    {
+        _active = (await AlarmRepo.QueryOpenAsync())
+            .OrderByDescending(r => r.Level).ThenByDescending(r => r.RaisedAt).ToList();
+        _history = (await AlarmRepo.QueryHistoryAsync(DateTimeOffset.UtcNow.AddDays(-7), DateTimeOffset.UtcNow))
+            .OrderByDescending(r => r.RaisedAt).ToList();
+    }
+
+    private async Task Ack(string code)
+    {
+        var user = Session.Current?.UserName ?? "unknown";
+        await AlarmRepo.MarkAckedAsync(code, DateTimeOffset.UtcNow, user);
+        _message = $"{code} 已由 {user} 确认。";
+        await Refresh();
+    }
+
+    private static string Local(string? iso) =>
+        DateTimeOffset.TryParse(iso, out var t) ? t.ToLocalTime().ToString("MM-dd HH:mm:ss") : "—";
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+        _timer?.Dispose();
+    }
+}

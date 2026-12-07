@@ -1,0 +1,130 @@
+@page "/history"
+@inject IRealTimeDataRepository RtRepo
+@inject HydraulicMonitor.Application.Exporting.ExportService ExportService
+@inject WebSession Session
+
+<PageTitle>历史查询 - 液压站监控系统</PageTitle>
+
+<h4>历史数据查询</h4>
+
+<div class="panel">
+    <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+        <div>
+            <label class="form-label small mb-1">从（本地时间）</label>
+            <input type="datetime-local" class="form-control" @bind="_from" />
+        </div>
+        <div>
+            <label class="form-label small mb-1">到</label>
+            <input type="datetime-local" class="form-control" @bind="_to" />
+        </div>
+        <button class="btn btn-primary" @onclick="Query" disabled="_busy">查询</button>
+        <button class="btn btn-success" @onclick="Export" disabled="@(_rows.Count == 0 || _exporting)">导出 Excel</button>
+        @if (_exporting)
+        {
+            <button class="btn btn-outline-danger" @onclick="CancelExport">取消导出</button>
+        }
+    </div>
+
+    @if (_exporting)
+    {
+        <div class="progress mb-2" style="height:8px">
+            <div class="progress-bar" style="width:@ProgressWidth"></div>
+        </div>
+    }
+    @if (!string.IsNullOrEmpty(_message))
+    {
+        <div class="small mb-2 @(_isError ? "text-danger" : "text-success")">@_message</div>
+    }
+    @if (_downloadFile is not null)
+    {
+        <div class="small mb-2"><a href="/exports/@_downloadFile" download>点击下载：@_downloadFile</a></div>
+    }
+
+    <div class="small text-muted mb-1">@_countHint</div>
+    <div class="table-scroll">
+        <table class="table table-sm table-striped">
+            <thead><tr><th>时间</th><th>压力(MPa)</th><th>温度(℃)</th><th>液位(%)</th><th>泵运行</th><th>质量</th></tr></thead>
+            <tbody>
+                @foreach (var r in _rows.Take(500))
+                {
+                    <tr>
+                        <td>@Local(r.TsUtc)</td>
+                        <td>@r.Pressure.ToString("F2")</td>
+                        <td>@r.Temperature.ToString("F1")</td>
+                        <td>@r.Level</td>
+                        <td>@(r.PumpRunning == 1 ? "运行" : "停止")</td>
+                        <td>@QualityText(r.Quality)</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@code {
+    private DateTime _from = DateTime.Now.AddHours(-1);
+    private DateTime _to = DateTime.Now;
+    private IReadOnlyList<RealTimeDataRow> _rows = Array.Empty<RealTimeDataRow>();
+    private bool _busy;
+    private bool _exporting;
+    private double _progress;
+    private string? _message;
+    private bool _isError;
+    private string? _downloadFile;
+    private CancellationTokenSource? _exportCts;
+
+    private string _countHint =>
+        $"共 {_rows.Count} 行{(_rows.Count > 500 ? "（表格仅显示前 500 行，导出包含全部）" : "")}，时间列为 UTC 转本地。";
+
+    private string ProgressWidth => $"{_progress * 100:F0}%";
+
+    private async Task Query()
+    {
+        _busy = true;
+        _message = null;
+        _downloadFile = null;
+        try
+        {
+            _rows = await RtRepo.QueryRangeAsync(
+                new DateTimeOffset(_from, TimeZoneInfo.Local.GetUtcOffset(_from)),
+                new DateTimeOffset(_to, TimeZoneInfo.Local.GetUtcOffset(_to)));
+            if (_rows.Count == 0) { _message = "该时间段无数据。"; _isError = false; }
+        }
+        catch (Exception ex) { _message = $"查询失败：{ex.Message}"; _isError = true; }
+        finally { _busy = false; }
+    }
+
+    private void CancelExport() => _exportCts?.Cancel();
+
+    private async Task Export()
+    {
+        _exporting = true;
+        _progress = 0;
+        _message = null;
+        _exportCts = new CancellationTokenSource();
+        var fileName = $"history_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx";
+        var path = Path.Combine(AppContext.BaseDirectory, "Data", "Exports", fileName);
+        var progress = new Progress<double>(p => _progress = p);
+        try
+        {
+            var count = await Task.Run(() => ExportService.ExportHistoryAsync(
+                new DateTimeOffset(_from, TimeZoneInfo.Local.GetUtcOffset(_from)),
+                new DateTimeOffset(_to, TimeZoneInfo.Local.GetUtcOffset(_to)),
+                path,
+                Session.Current?.UserName ?? "unknown",
+                progress,
+                _exportCts.Token));
+            _downloadFile = fileName;
+            _message = $"导出完成，共 {count} 行。";
+            _isError = false;
+        }
+        catch (OperationCanceledException) { _message = "导出已取消。"; _isError = true; }
+        catch (Exception ex) { _message = $"导出失败：{ex.Message}"; _isError = true; }
+        finally { _exporting = false; _exportCts.Dispose(); _exportCts = null; }
+    }
+
+    private static string Local(string iso) =>
+        DateTimeOffset.TryParse(iso, out var t) ? t.ToLocalTime().ToString("MM-dd HH:mm:ss") : iso;
+
+    private static string QualityText(long q) => q switch { 0 => "Good", 1 => "Stale", _ => "Bad" };
+}
