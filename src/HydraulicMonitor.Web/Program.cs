@@ -154,4 +154,42 @@ app.MapGet("/exports/{file}", (string file) =>
         : Results.NotFound();
 });
 
+// ===== P3 外部集成：养护只读 REST API（供 MES / 第三方大屏集成） =====
+app.MapGet("/api/curing/kpi", async (CuringMonitorService s) => Results.Ok(await s.GetKpiAsync()));
+
+app.MapGet("/api/curing/chambers", (CuringMonitorService s) => Results.Ok(
+    s.Chambers.Select(c => new
+    {
+        c.ChamberNo,
+        c.Name,
+        Stage = CuringMonitorService.StageName(c.Snapshot.Stage),
+        c.Snapshot.TempC,
+        c.Snapshot.HumPct,
+        c.RemainingMin,
+        c.BatchNo,
+        AlarmCount = c.ActiveAlarms.Count,
+    })));
+
+app.MapGet("/api/curing/alarms", async (CuringStore st) => Results.Ok(await st.QueryOpenAlarmsAsync()));
+
+app.MapGet("/api/curing/segments", async (CuringStore st, int limit) =>
+    Results.Ok(await st.QuerySegmentsAsync(limit <= 0 ? 100 : Math.Min(limit, 1000))));
+
+app.MapGet("/api/curing/quality", async (CuringStore st) => Results.Ok(await st.QueryQualityAsync(200)));
+
+// 供真实 AI 视觉模型上报检测结果
+app.MapPost("/api/curing/quality", async (CuringStore st, QualityReport report) =>
+{
+    await st.InsertQualityAsync(
+        report.SegmentNo,
+        DateTimeOffset.UtcNow,
+        report.Result ?? "合格",
+        report.DefectType,
+        report.Confidence);
+    return Results.Ok(new { ok = true });
+});
+
 app.Run();
+
+/// <summary>AI 视觉检测上报载荷。</summary>
+public sealed record QualityReport(string SegmentNo, string? Result, string? DefectType, double? Confidence);

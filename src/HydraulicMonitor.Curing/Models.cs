@@ -96,7 +96,20 @@ public sealed record SegmentRow(
     DateTimeOffset? OutAt,
     double? PeakTemp,
     int? TotalMinutes,
-    string Status);
+    string Status,
+    double? StrengthEstimate = null);
+
+/// <summary>AI/人工质检记录。</summary>
+public sealed record QualityInspectionRow(
+    long Id,
+    string SegmentNo,
+    DateTimeOffset CheckedAt,
+    string Result,
+    string? DefectType,
+    double? Confidence,
+    string? ReviewedBy,
+    DateTimeOffset? ReviewedAt,
+    string? ReviewResult);
 
 /// <summary>单窑运行状态（服务内存态，供页面实时读取）。</summary>
 public sealed class CuringChamberState

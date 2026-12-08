@@ -33,6 +33,7 @@
             <div class="metric-card"><div class="metric-title">出窑时间</div><div>@(_detail.OutAt?.ToLocalTime().ToString("MM-dd HH:mm:ss") ?? "-")</div></div>
             <div class="metric-card"><div class="metric-title">峰值温度</div><div>@(_detail.PeakTemp?.ToString("F1") ?? "-") ℃</div></div>
             <div class="metric-card"><div class="metric-title">累计时长</div><div>@(_detail.TotalMinutes?.ToString() ?? "-") min</div></div>
+            <div class="metric-card"><div class="metric-title">推定强度</div><div>@(_detail.StrengthEstimate?.ToString("F1") ?? "-") MPa</div></div>
         </div>
     }
 
@@ -40,7 +41,7 @@
     <div class="table-scroll">
         <table class="table table-sm table-hover">
             <thead>
-                <tr><th>管片编号</th><th>批次</th><th>窑</th><th>规格</th><th>出窑时间</th><th>峰值温度</th><th>时长</th><th>状态</th></tr>
+                <tr><th>管片编号</th><th>批次</th><th>窑</th><th>规格</th><th>出窑时间</th><th>峰值温度</th><th>时长</th><th>推定强度</th><th>状态</th></tr>
             </thead>
             <tbody>
                 @foreach (var s in _segments)
@@ -53,12 +54,13 @@
                         <td>@(s.OutAt?.ToLocalTime().ToString("MM-dd HH:mm") ?? "-")</td>
                         <td>@(s.PeakTemp?.ToString("F1") ?? "-")</td>
                         <td>@(s.TotalMinutes?.ToString() ?? "-")</td>
+                        <td>@(s.StrengthEstimate?.ToString("F1") ?? "-") MPa</td>
                         <td>@s.Status</td>
                     </tr>
                 }
                 @if (_segments.Count == 0)
                 {
-                    <tr><td colspan="8" class="text-center text-muted">暂无管片档案，等待第一轮养护完成后自动生成。</td></tr>
+                    <tr><td colspan="9" class="text-center text-muted">暂无管片档案，等待第一轮养护完成后自动生成。</td></tr>
                 }
             </tbody>
         </table>

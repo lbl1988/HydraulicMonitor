@@ -66,7 +66,8 @@ public sealed class CuringStore
                 OutAt TEXT,
                 PeakTemp REAL,
                 TotalMinutes INTEGER,
-                Status TEXT NOT NULL
+                Status TEXT NOT NULL,
+                StrengthEstimate REAL
             );
             CREATE INDEX IF NOT EXISTS IX_CuringSegment_Batch ON CuringSegment(BatchNo);
 
@@ -75,8 +76,33 @@ public sealed class CuringStore
                 Json TEXT NOT NULL,
                 UpdatedAt TEXT NOT NULL
             );
+
+            CREATE TABLE IF NOT EXISTS QualityInspection(
+                Id INTEGER PRIMARY KEY AUTOINCREMENT,
+                SegmentNo TEXT NOT NULL,
+                CheckedAt TEXT NOT NULL,
+                Result TEXT NOT NULL,
+                DefectType TEXT,
+                Confidence REAL,
+                ReviewedBy TEXT,
+                ReviewedAt TEXT,
+                ReviewResult TEXT
+            );
+            CREATE INDEX IF NOT EXISTS IX_Quality_Segment ON QualityInspection(SegmentNo);
             """;
         await cmd.ExecuteNonQueryAsync(ct);
+
+        // 兼容旧库：补充后加列（失败说明列已存在）
+        try
+        {
+            await using var alter = conn.CreateCommand();
+            alter.CommandText = "ALTER TABLE CuringSegment ADD COLUMN StrengthEstimate REAL";
+            await alter.ExecuteNonQueryAsync(ct);
+        }
+        catch (SqliteException)
+        {
+            // 列已存在，忽略
+        }
     }
 
     public async Task AppendCurveAsync(
@@ -191,8 +217,8 @@ public sealed class CuringStore
         await using var cmd = conn.CreateCommand();
         cmd.Transaction = (SqliteTransaction)tx;
         cmd.CommandText = """
-            INSERT OR REPLACE INTO CuringSegment(SegmentNo,BatchNo,ChamberNo,Spec,InAt,OutAt,PeakTemp,TotalMinutes,Status)
-            VALUES ($no,$b,$c,$sp,$in,$out,$pk,$tm,$st)
+            INSERT OR REPLACE INTO CuringSegment(SegmentNo,BatchNo,ChamberNo,Spec,InAt,OutAt,PeakTemp,TotalMinutes,Status,StrengthEstimate)
+            VALUES ($no,$b,$c,$sp,$in,$out,$pk,$tm,$st,$se)
             """;
         var pNo = cmd.CreateParameter(); pNo.ParameterName = "$no"; cmd.Parameters.Add(pNo);
         var pB = cmd.CreateParameter(); pB.ParameterName = "$b"; cmd.Parameters.Add(pB);
@@ -203,6 +229,7 @@ public sealed class CuringStore
         var pPk = cmd.CreateParameter(); pPk.ParameterName = "$pk"; cmd.Parameters.Add(pPk);
         var pTm = cmd.CreateParameter(); pTm.ParameterName = "$tm"; cmd.Parameters.Add(pTm);
         var pSt = cmd.CreateParameter(); pSt.ParameterName = "$st"; cmd.Parameters.Add(pSt);
+        var pSe = cmd.CreateParameter(); pSe.ParameterName = "$se"; cmd.Parameters.Add(pSe);
 
         foreach (var s in segments)
         {
@@ -215,6 +242,7 @@ public sealed class CuringStore
             pPk.Value = (object?)s.PeakTemp ?? DBNull.Value;
             pTm.Value = (object?)s.TotalMinutes ?? DBNull.Value;
             pSt.Value = s.Status;
+            pSe.Value = (object?)s.StrengthEstimate ?? DBNull.Value;
             await cmd.ExecuteNonQueryAsync(ct);
         }
 
@@ -226,7 +254,7 @@ public sealed class CuringStore
         await using var conn = await OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT SegmentNo,BatchNo,ChamberNo,Spec,InAt,OutAt,PeakTemp,TotalMinutes,Status
+            SELECT SegmentNo,BatchNo,ChamberNo,Spec,InAt,OutAt,PeakTemp,TotalMinutes,Status,StrengthEstimate
             FROM CuringSegment ORDER BY InAt DESC LIMIT $l
             """;
         cmd.Parameters.AddWithValue("$l", limit);
@@ -241,7 +269,7 @@ public sealed class CuringStore
         await using var conn = await OpenAsync(ct);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = """
-            SELECT SegmentNo,BatchNo,ChamberNo,Spec,InAt,OutAt,PeakTemp,TotalMinutes,Status
+            SELECT SegmentNo,BatchNo,ChamberNo,Spec,InAt,OutAt,PeakTemp,TotalMinutes,Status,StrengthEstimate
             FROM CuringSegment WHERE SegmentNo=$no
             """;
         cmd.Parameters.AddWithValue("$no", segmentNo);
@@ -294,6 +322,70 @@ public sealed class CuringStore
         return list;
     }
 
+    /// <summary>写入一条视觉检测结果（真实 AI 模型可通过 REST 上报）。</summary>
+    public async Task InsertQualityAsync(
+        string segmentNo, DateTimeOffset checkedAt, string result,
+        string? defectType, double? confidence, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO QualityInspection(SegmentNo,CheckedAt,Result,DefectType,Confidence)
+            VALUES ($n,$at,$r,$d,$c)
+            """;
+        cmd.Parameters.AddWithValue("$n", segmentNo);
+        cmd.Parameters.AddWithValue("$at", checkedAt.UtcDateTime.ToString("O"));
+        cmd.Parameters.AddWithValue("$r", result);
+        cmd.Parameters.AddWithValue("$d", (object?)defectType ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$c", (object?)confidence ?? DBNull.Value);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<QualityInspectionRow>> QueryQualityAsync(
+        int limit = 200, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            SELECT Id,SegmentNo,CheckedAt,Result,DefectType,Confidence,ReviewedBy,ReviewedAt,ReviewResult
+            FROM QualityInspection ORDER BY CheckedAt DESC LIMIT $l
+            """;
+        cmd.Parameters.AddWithValue("$l", limit);
+        await using var r = await cmd.ExecuteReaderAsync(ct);
+        var list = new List<QualityInspectionRow>();
+        while (await r.ReadAsync(ct))
+        {
+            list.Add(new QualityInspectionRow(
+                Id: r.GetInt64(0),
+                SegmentNo: r.GetString(1),
+                CheckedAt: DateTimeOffset.Parse(r.GetString(2)),
+                Result: r.GetString(3),
+                DefectType: r.IsDBNull(4) ? null : r.GetString(4),
+                Confidence: r.IsDBNull(5) ? null : r.GetDouble(5),
+                ReviewedBy: r.IsDBNull(6) ? null : r.GetString(6),
+                ReviewedAt: r.IsDBNull(7) ? null : DateTimeOffset.Parse(r.GetString(7)),
+                ReviewResult: r.IsDBNull(8) ? null : r.GetString(8)));
+        }
+        return list;
+    }
+
+    /// <summary>人工复核质检结果（合格放行 / 退回返工）。</summary>
+    public async Task ReviewQualityAsync(
+        long id, string user, DateTimeOffset at, string reviewResult, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            UPDATE QualityInspection SET ReviewedBy=$u, ReviewedAt=$at, ReviewResult=$rr
+            WHERE Id=$id
+            """;
+        cmd.Parameters.AddWithValue("$u", user);
+        cmd.Parameters.AddWithValue("$at", at.UtcDateTime.ToString("O"));
+        cmd.Parameters.AddWithValue("$rr", reviewResult);
+        cmd.Parameters.AddWithValue("$id", id);
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
     private static SegmentRow ReadSegment(SqliteDataReader r) => new(
         SegmentNo: r.GetString(0),
         BatchNo: r.GetString(1),
@@ -303,7 +395,8 @@ public sealed class CuringStore
         OutAt: r.IsDBNull(5) ? null : DateTimeOffset.Parse(r.GetString(5)),
         PeakTemp: r.IsDBNull(6) ? null : r.GetDouble(6),
         TotalMinutes: r.IsDBNull(7) ? null : r.GetInt32(7),
-        Status: r.GetString(8));
+        Status: r.GetString(8),
+        StrengthEstimate: r.IsDBNull(9) ? null : r.GetDouble(9));
 
     private static async Task<IReadOnlyList<CuringAlarmRow>> ReadAlarmsAsync(
         SqliteCommand cmd, CancellationToken ct)

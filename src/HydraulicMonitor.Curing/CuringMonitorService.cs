@@ -123,6 +123,9 @@ public sealed class CuringMonitorService
                 var bt = _batches[s.ChamberNo];
                 if (bt.Round != s.Round)
                 {
+                    var te = StrengthEstimator.EquivalentAgeFromRecipe(state.Recipe);
+                    var strength = StrengthEstimator.EstimateMpa(te);
+
                     for (var k = 1; k <= 6; k++)
                     {
                         newSegments.Add(new SegmentRow(
@@ -134,7 +137,8 @@ public sealed class CuringMonitorService
                             OutAt: now,
                             PeakTemp: Math.Round(bt.Peak, 1),
                             TotalMinutes: state.Recipe.TotalMinutes,
-                            Status: "合格"));
+                            Status: "合格",
+                            StrengthEstimate: strength));
                     }
 
                     bt = new BatchTracker
@@ -178,6 +182,19 @@ public sealed class CuringMonitorService
         if (newSegments.Count > 0)
         {
             await _store.InsertSegmentsAsync(newSegments, ct);
+
+            // 模拟视觉检测：约 1/9 抽中"疑似缺陷"，其余合格（真实模型可改由 REST 上报）
+            foreach (var seg in newSegments)
+            {
+                var suspicious = seg.SegmentNo.Sum(ch => ch) % 9 == 0;
+                await _store.InsertQualityAsync(
+                    seg.SegmentNo,
+                    now,
+                    suspicious ? "疑似缺陷" : "合格",
+                    suspicious ? "表面气孔" : null,
+                    suspicious ? 0.72 : 0.98,
+                    ct);
+            }
         }
 
         // 曲线降采样落盘：每 15 帧（约 30 秒）一次
