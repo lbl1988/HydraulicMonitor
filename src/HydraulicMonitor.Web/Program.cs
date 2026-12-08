@@ -6,6 +6,7 @@ using HydraulicMonitor.Application.Thresholds;
 using HydraulicMonitor.Contracts.Auth;
 using HydraulicMonitor.Contracts.Infrastructure;
 using HydraulicMonitor.Contracts.Plc;
+using HydraulicMonitor.Curing;
 using HydraulicMonitor.Domain.Alarms;
 using HydraulicMonitor.Driver.S7;
 using HydraulicMonitor.Infrastructure.Database;
@@ -83,6 +84,15 @@ builder.Services.AddHostedService<RetentionHostedService>();
 // 采集托管服务（服务器后台运行）
 builder.Services.AddHostedService<PlcPollingService>();
 
+// 管片养护域（P1 原型）：独立 curing.db + 模拟多窑
+var curingDbPath = builder.Configuration["Curing:DbPath"] ?? "Data/curing.db";
+builder.Services.AddSingleton(new CuringStore(curingDbPath));
+builder.Services.AddSingleton(new CuringSimulationDriver(
+    chamberCount: builder.Configuration.GetValue("Curing:ChamberCount", 5),
+    timeScale: builder.Configuration.GetValue("Curing:TimeScale", 300.0)));
+builder.Services.AddSingleton<CuringMonitorService>();
+builder.Services.AddHostedService<CuringHostedService>();
+
 // 每个浏览器连接（Circuit）一个会话
 builder.Services.AddScoped<WebSession>();
 
@@ -105,6 +115,9 @@ var app = builder.Build();
             LockedUntil: null, CreatedAt: DateTimeOffset.UtcNow, LastLoginAt: null));
         Log.Information("已创建默认管理员账号 admin（首次部署）");
     }
+
+    // 养护看板初始化（建表 + 建立窑状态）
+    await app.Services.GetRequiredService<CuringMonitorService>().InitializeAsync();
 }
 
 if (!app.Environment.IsDevelopment())

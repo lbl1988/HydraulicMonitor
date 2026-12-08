@@ -10,6 +10,7 @@
     <ProjectReference Include="..\HydraulicMonitor.Infrastructure\HydraulicMonitor.Infrastructure.csproj" />
     <ProjectReference Include="..\HydraulicMonitor.Driver.S7\HydraulicMonitor.Driver.S7.csproj" />
     <ProjectReference Include="..\HydraulicMonitor.Contracts\HydraulicMonitor.Contracts.csproj" />
+    <ProjectReference Include="..\HydraulicMonitor.Curing\HydraulicMonitor.Curing.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

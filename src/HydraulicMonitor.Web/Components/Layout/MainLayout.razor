@@ -4,7 +4,7 @@
 @inject NavigationManager Nav
 
 <header class="topbar">
-    <span class="brand">液压站监控</span>
+    <span class="brand">液压站 / 管片养护</span>
     @if (Session.IsAuthenticated)
     {
         <nav class="topnav">
@@ -12,6 +12,10 @@
             <NavLink href="alarms">报警</NavLink>
             <NavLink href="history">历史查询</NavLink>
             <NavLink href="settings">阈值设置</NavLink>
+            <span class="nav-divider"></span>
+            <NavLink href="board">养护大屏</NavLink>
+            <NavLink href="chambers">窑区监控</NavLink>
+            <NavLink href="segments">管片追溯</NavLink>
             @if (Session.Current!.HasPermission(Permission.ManageUsers))
             {
                 <NavLink href="users">用户管理</NavLink>
