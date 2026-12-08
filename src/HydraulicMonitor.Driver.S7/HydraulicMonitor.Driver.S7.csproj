@@ -13,7 +13,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\HydraulicMonitor.Contracts\HydraulicMonitor.Contracts.csproj" />
-    <ProjectReference Include="..\HydraulicMonitor.Curing\HydraulicMonitor.Curing.csproj" />
   </ItemGroup>
 
 </Project>

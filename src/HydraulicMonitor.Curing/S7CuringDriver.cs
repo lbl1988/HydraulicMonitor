@@ -1,7 +1,6 @@
 using System.Buffers.Binary;
-using HydraulicMonitor.Curing;
 
-namespace HydraulicMonitor.Driver.S7;
+namespace HydraulicMonitor.Curing;
 
 /// <summary>
 /// 管片养护窑 S7 驱动：每窑一个 DB（默认 DB100 起，32 字节），整块读取。

@@ -6,7 +6,6 @@ using HydraulicMonitor.Application.Thresholds;
 using HydraulicMonitor.Contracts.Auth;
 using HydraulicMonitor.Contracts.Infrastructure;
 using HydraulicMonitor.Contracts.Plc;
-using HydraulicMonitor.Curing;
 using HydraulicMonitor.Domain.Alarms;
 using HydraulicMonitor.Driver.S7;
 using HydraulicMonitor.Infrastructure.Database;
@@ -84,24 +83,6 @@ builder.Services.AddHostedService<RetentionHostedService>();
 // 采集托管服务（服务器后台运行）
 builder.Services.AddHostedService<PlcPollingService>();
 
-// 管片养护域（P2）：独立 curing.db，按配置切换模拟 / 真实 S7 驱动
-var curingDbPath = builder.Configuration["Curing:DbPath"] ?? "Data/curing.db";
-builder.Services.AddSingleton(new CuringStore(curingDbPath));
-
-var curingUseFake = builder.Configuration.GetValue("Curing:UseFake", true);
-var curingChambers = builder.Configuration.GetValue("Curing:ChamberCount", 5);
-builder.Services.AddSingleton<ICuringDriver>(_ => curingUseFake
-    ? new CuringSimulationDriver(
-        chamberCount: curingChambers,
-        timeScale: builder.Configuration.GetValue("Curing:TimeScale", 300.0))
-    : new S7CuringDriver(
-        builder.Configuration["Curing:IpAddress"] ?? "192.168.0.1",
-        chamberCount: curingChambers));
-
-builder.Services.AddSingleton<CuringMonitorService>();
-builder.Services.AddSingleton<CuringExportService>();
-builder.Services.AddHostedService<CuringHostedService>();
-
 // 每个浏览器连接（Circuit）一个会话
 builder.Services.AddScoped<WebSession>();
 
@@ -124,9 +105,6 @@ var app = builder.Build();
             LockedUntil: null, CreatedAt: DateTimeOffset.UtcNow, LastLoginAt: null));
         Log.Information("已创建默认管理员账号 admin（首次部署）");
     }
-
-    // 养护看板初始化（建表 + 建立窑状态）
-    await app.Services.GetRequiredService<CuringMonitorService>().InitializeAsync();
 }
 
 if (!app.Environment.IsDevelopment())
@@ -154,42 +132,4 @@ app.MapGet("/exports/{file}", (string file) =>
         : Results.NotFound();
 });
 
-// ===== P3 外部集成：养护只读 REST API（供 MES / 第三方大屏集成） =====
-app.MapGet("/api/curing/kpi", async (CuringMonitorService s) => Results.Ok(await s.GetKpiAsync()));
-
-app.MapGet("/api/curing/chambers", (CuringMonitorService s) => Results.Ok(
-    s.Chambers.Select(c => new
-    {
-        c.ChamberNo,
-        c.Name,
-        Stage = CuringMonitorService.StageName(c.Snapshot.Stage),
-        c.Snapshot.TempC,
-        c.Snapshot.HumPct,
-        c.RemainingMin,
-        c.BatchNo,
-        AlarmCount = c.ActiveAlarms.Count,
-    })));
-
-app.MapGet("/api/curing/alarms", async (CuringStore st) => Results.Ok(await st.QueryOpenAlarmsAsync()));
-
-app.MapGet("/api/curing/segments", async (CuringStore st, int limit) =>
-    Results.Ok(await st.QuerySegmentsAsync(limit <= 0 ? 100 : Math.Min(limit, 1000))));
-
-app.MapGet("/api/curing/quality", async (CuringStore st) => Results.Ok(await st.QueryQualityAsync(200)));
-
-// 供真实 AI 视觉模型上报检测结果
-app.MapPost("/api/curing/quality", async (CuringStore st, QualityReport report) =>
-{
-    await st.InsertQualityAsync(
-        report.SegmentNo,
-        DateTimeOffset.UtcNow,
-        report.Result ?? "合格",
-        report.DefectType,
-        report.Confidence);
-    return Results.Ok(new { ok = true });
-});
-
 app.Run();
-
-/// <summary>AI 视觉检测上报载荷。</summary>
-public sealed record QualityReport(string SegmentNo, string? Result, string? DefectType, double? Confidence);
