@@ -226,3 +226,19 @@ body { background: #f0f2f5; margin: 0; }
 @media (max-width: 1100px) {
     .board-grid { grid-template-columns: 1fr; grid-template-rows: none; }
 }
+
+/* 深色指挥大屏 */
+.board-dark .board-cell { background: #111827; color: #e5e7eb; border: 1px solid #1f2937; }
+.board-dark .board-title { color: #93c5fd; }
+.board-dark .kpi { background: #1f2937; }
+.board-dark .kpi-num { color: #f9fafb; }
+.board-dark .kpi-label { color: #9ca3af; }
+.board-dark .alarm-item.level1 { background: #3f1d1d; color: #fca5a5; }
+.board-dark .alarm-item.level2 { background: #3f2f12; color: #fcd34d; }
+.board-dark .alarm-time { color: #9ca3af; }
+.board-dark .gantt-track { background: #1f2937; }
+.board-dark .gantt-seg { background: #374151; color: #9ca3af; }
+.board-dark .gantt-no { color: #9ca3af; }
+.board-dark .text-muted { color: #9ca3af !important; }
+.board-dark .trend-svg .grid-line { stroke: #374151; }
+.board-dark .trend-legend { color: #d1d5db; }

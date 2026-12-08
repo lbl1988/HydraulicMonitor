@@ -103,7 +103,7 @@ public sealed class CuringChamberState
 {
     public required string ChamberNo { get; init; }
     public required string Name { get; init; }
-    public required CuringRecipe Recipe { get; init; }
+    public CuringRecipe Recipe { get; set; } = CuringRecipe.CreateDefault();
 
     public CuringChamberSnapshot Snapshot { get; set; } = null!;
     public List<CurvePoint> Points { get; } = new();

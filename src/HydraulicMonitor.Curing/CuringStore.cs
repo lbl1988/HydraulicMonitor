@@ -69,6 +69,12 @@ public sealed class CuringStore
                 Status TEXT NOT NULL
             );
             CREATE INDEX IF NOT EXISTS IX_CuringSegment_Batch ON CuringSegment(BatchNo);
+
+            CREATE TABLE IF NOT EXISTS CuringRecipeConfig(
+                RecipeNo TEXT PRIMARY KEY,
+                Json TEXT NOT NULL,
+                UpdatedAt TEXT NOT NULL
+            );
             """;
         await cmd.ExecuteNonQueryAsync(ct);
     }
@@ -243,8 +249,32 @@ public sealed class CuringStore
         return await r.ReadAsync(ct) ? ReadSegment(r) : null;
     }
 
-    public async Task<IReadOnlyList<(DateTimeOffset AtUtc, double Temp, double Hum, int Stage)>> QueryCurveAsync(
-        string chamberNo, int limit = 600, CancellationToken ct = default)
+    /// <summary>保存配方（JSON 序列化，按配方号覆盖）。</summary>
+    public async Task SaveRecipeAsync(string recipeNo, string json, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = """
+            INSERT INTO CuringRecipeConfig(RecipeNo, Json, UpdatedAt) VALUES ($n,$j,$u)
+            ON CONFLICT(RecipeNo) DO UPDATE SET Json=$j, UpdatedAt=$u
+            """;
+        cmd.Parameters.AddWithValue("$n", recipeNo);
+        cmd.Parameters.AddWithValue("$j", json);
+        cmd.Parameters.AddWithValue("$u", DateTimeOffset.UtcNow.UtcDateTime.ToString("O"));
+        await cmd.ExecuteNonQueryAsync(ct);
+    }
+
+    /// <summary>读取已保存的配方 JSON，未保存过返回 null。</summary>
+    public async Task<string?> LoadRecipeJsonAsync(string recipeNo, CancellationToken ct = default)
+    {
+        await using var conn = await OpenAsync(ct);
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT Json FROM CuringRecipeConfig WHERE RecipeNo=$n";
+        cmd.Parameters.AddWithValue("$n", recipeNo);
+        return await cmd.ExecuteScalarAsync(ct) as string;
+    }
+
+    public async Task<IReadOnlyList<(DateTimeOffset AtUtc, double Temp, double Hum, int Stage)>> QueryCurveAsync(        string chamberNo, int limit = 600, CancellationToken ct = default)
     {
         await using var conn = await OpenAsync(ct);
         await using var cmd = conn.CreateCommand();

@@ -8,7 +8,7 @@ namespace HydraulicMonitor.Curing;
 /// </summary>
 public sealed class CuringMonitorService
 {
-    private readonly CuringSimulationDriver _driver;
+    private readonly ICuringDriver _driver;
     private readonly CuringStore _store;
     private readonly IReadOnlyList<AlarmRule> _rules;
     private readonly Dictionary<string, ChamberCompliance> _compliance = new(StringComparer.Ordinal);
@@ -17,7 +17,7 @@ public sealed class CuringMonitorService
     private readonly object _lock = new();
     private int _tick;
 
-    public CuringMonitorService(CuringSimulationDriver driver, CuringStore store)
+    public CuringMonitorService(ICuringDriver driver, CuringStore store)
     {
         _driver = driver;
         _store = store;
@@ -38,7 +38,26 @@ public sealed class CuringMonitorService
 
         await _store.InitializeAsync(ct);
 
-        var snaps = _driver.ReadAll(0);
+        // 加载已保存的配方覆盖默认（重启后保持工程师配置）
+        foreach (var recipe in _driver.Recipes.ToList())
+        {
+            var json = await _store.LoadRecipeJsonAsync(recipe.RecipeNo, ct);
+            if (string.IsNullOrEmpty(json)) continue;
+            try
+            {
+                var loaded = System.Text.Json.JsonSerializer.Deserialize<CuringRecipe>(json);
+                if (loaded is not null)
+                {
+                    await _driver.UpdateRecipeAsync(recipe.RecipeNo, loaded, ct);
+                }
+            }
+            catch
+            {
+                // 配置损坏时回退默认配方
+            }
+        }
+
+        var snaps = await _driver.ReadAllAsync(0, ct);
         lock (_lock)
         {
             foreach (var s in snaps)
@@ -74,7 +93,7 @@ public sealed class CuringMonitorService
     /// <summary>推进一帧。tickSeconds 为真实经过秒数（2s）。</summary>
     public async Task PollOnceAsync(double tickSeconds, CancellationToken ct = default)
     {
-        var snaps = _driver.ReadAll(tickSeconds);
+        var snaps = await _driver.ReadAllAsync(tickSeconds, ct);
         var now = DateTimeOffset.UtcNow;
         var curvePoints = new List<(string, double, double, CuringStage, DateTimeOffset)>();
         var newSegments = new List<SegmentRow>();
@@ -88,6 +107,11 @@ public sealed class CuringMonitorService
 
                 state.Snapshot = s;
                 state.Online = true;
+
+                // 配方可能被编辑更新，按配方号同步
+                var latestRecipe = _driver.Recipes.FirstOrDefault(r => r.RecipeNo == s.RecipeNo);
+                if (latestRecipe is not null) state.Recipe = latestRecipe;
+
                 state.Points.Add(new CurvePoint(s.TempC, s.HumPct, s.Stage, now));
                 if (state.Points.Count > 600) state.Points.RemoveAt(0);
                 if (s.TempC > state.PeakTemp) state.PeakTemp = s.TempC;

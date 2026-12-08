@@ -5,7 +5,7 @@ namespace HydraulicMonitor.Curing;
 /// 时间加速（默认 1 秒真实 = 5 分钟工艺），使演示能在几分钟内看到完整养护周期。
 /// 按窑号注入不同"故障画像"，用于演示超温/低湿/升温过快等报警。
 /// </summary>
-public sealed class CuringSimulationDriver
+public sealed class CuringSimulationDriver : ICuringDriver
 {
     private readonly List<ChamberSim> _chambers;
 
@@ -39,8 +39,23 @@ public sealed class CuringSimulationDriver
         _chambers.Select(c => c.Recipe).DistinctBy(r => r.RecipeNo).ToList();
 
     /// <summary>推进一帧并返回全部窑快照。tickSeconds 为真实经过秒数。</summary>
-    public IReadOnlyList<CuringChamberSnapshot> ReadAll(double tickSeconds)
-        => _chambers.Select(c => c.Advance(tickSeconds)).ToList();
+    public Task<IReadOnlyList<CuringChamberSnapshot>> ReadAllAsync(
+        double tickSeconds, CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<CuringChamberSnapshot>>(
+            _chambers.Select(c => c.Advance(tickSeconds)).ToList());
+
+    /// <summary>更新指定配方号的所有窑配方（模拟驱动即时生效）。</summary>
+    public Task UpdateRecipeAsync(string recipeNo, CuringRecipe recipe, CancellationToken cancellationToken = default)
+    {
+        foreach (var c in _chambers)
+        {
+            if (string.Equals(c.Recipe.RecipeNo, recipeNo, StringComparison.Ordinal))
+            {
+                c.SetRecipe(recipe);
+            }
+        }
+        return Task.CompletedTask;
+    }
 
     private sealed class ChamberSim
     {
@@ -68,7 +83,9 @@ public sealed class CuringSimulationDriver
 
         public string ChamberNo { get; }
         public string Name { get; }
-        public CuringRecipe Recipe { get; }
+        public CuringRecipe Recipe { get; private set; }
+
+        public void SetRecipe(CuringRecipe recipe) => Recipe = recipe;
 
         public CuringChamberSnapshot Advance(double tickSeconds)
         {

@@ -6,7 +6,7 @@
 
 <PageTitle>养护指挥大屏 - 管片养护车间</PageTitle>
 
-<div class="board-grid">
+<div class="board-grid board-dark">
     <div class="board-cell">
         <div class="board-title">窑状态阵</div>
         <div class="lamp-grid">
@@ -128,6 +128,8 @@
     private string _lastUpdate = "-";
     private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
+    private int _tick;
+    private int _rotateIndex;
 
     protected override async Task OnInitializedAsync()
     {
@@ -144,6 +146,13 @@
             while (await _timer!.WaitForNextTickAsync(ct))
             {
                 await Refresh();
+                // 每 3 帧（约 6 秒）轮播一次选中窑
+                _tick++;
+                if (_tick % 3 == 0 && _chambers.Count > 0)
+                {
+                    _rotateIndex = (_rotateIndex + 1) % _chambers.Count;
+                    _selected = _chambers[_rotateIndex];
+                }
                 await InvokeAsync(StateHasChanged);
             }
         }

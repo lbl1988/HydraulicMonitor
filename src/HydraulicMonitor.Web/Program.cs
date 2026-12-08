@@ -84,13 +84,22 @@ builder.Services.AddHostedService<RetentionHostedService>();
 // 采集托管服务（服务器后台运行）
 builder.Services.AddHostedService<PlcPollingService>();
 
-// 管片养护域（P1 原型）：独立 curing.db + 模拟多窑
+// 管片养护域（P2）：独立 curing.db，按配置切换模拟 / 真实 S7 驱动
 var curingDbPath = builder.Configuration["Curing:DbPath"] ?? "Data/curing.db";
 builder.Services.AddSingleton(new CuringStore(curingDbPath));
-builder.Services.AddSingleton(new CuringSimulationDriver(
-    chamberCount: builder.Configuration.GetValue("Curing:ChamberCount", 5),
-    timeScale: builder.Configuration.GetValue("Curing:TimeScale", 300.0)));
+
+var curingUseFake = builder.Configuration.GetValue("Curing:UseFake", true);
+var curingChambers = builder.Configuration.GetValue("Curing:ChamberCount", 5);
+builder.Services.AddSingleton<ICuringDriver>(_ => curingUseFake
+    ? new CuringSimulationDriver(
+        chamberCount: curingChambers,
+        timeScale: builder.Configuration.GetValue("Curing:TimeScale", 300.0))
+    : new S7CuringDriver(
+        builder.Configuration["Curing:IpAddress"] ?? "192.168.0.1",
+        chamberCount: curingChambers));
+
 builder.Services.AddSingleton<CuringMonitorService>();
+builder.Services.AddSingleton<CuringExportService>();
 builder.Services.AddHostedService<CuringHostedService>();
 
 // 每个浏览器连接（Circuit）一个会话
