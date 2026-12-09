@@ -124,6 +124,33 @@ body { background: #f0f2f5; margin: 0; }
     width: 380px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
 }
 
+/* 密码可见性开关 */
+.input-group .pwd-eye {
+    display: flex; align-items: center; justify-content: center;
+    width: 44px; padding: 0; color: #6b7280;
+}
+.input-group .pwd-eye:hover { color: #1b6ec2; }
+.input-group .pwd-eye svg { width: 18px; height: 18px; }
+
+/* 登录页记忆账号候选 */
+.login-suggest {
+    position: absolute; z-index: 20; top: 100%; left: 0; right: 0;
+    margin: 0; padding: 4px 0; list-style: none;
+    background: #fff; border: 1px solid #ced4da; border-top: 0;
+    border-radius: 0 0 6px 6px;
+    box-shadow: 0 6px 16px rgba(0,0,0,.12);
+    max-height: 200px; overflow-y: auto;
+}
+.login-suggest li {
+    padding: 7px 12px; font-size: .92rem; cursor: pointer;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.login-suggest li:hover { background: #eff6ff; }
+.login-suggest .login-suggest-clear {
+    border-top: 1px solid #f1f3f5;
+    color: #9ca3af; font-size: .82rem;
+}
+
 #blazor-error-ui {
     display: none;
     background: #b32121; color: #fff;

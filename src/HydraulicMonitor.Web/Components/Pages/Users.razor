@@ -41,8 +41,32 @@
 {
     <div class="panel" style="max-width:560px">
         <div class="panel-title">重置密码：@_resetTarget</div>
-        <div class="d-flex gap-2">
-            <input class="form-control" type="password" placeholder="新密码" @bind="_newPassword" />
+        <div class="d-flex gap-2 align-items-start">
+            <div class="input-group" style="max-width:320px">
+                <input class="form-control" type="@(_showResetPassword ? "text" : "password")" placeholder="新密码"
+                       autocomplete="new-password" @bind="_newPassword" />
+                <button type="button" class="btn btn-outline-secondary pwd-eye"
+                        title="@(_showResetPassword ? "隐藏密码" : "显示密码")"
+                        aria-label="@(_showResetPassword ? "隐藏密码" : "显示密码")"
+                        @onclick="() => _showResetPassword = !_showResetPassword">
+                    @if (_showResetPassword)
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                            <circle cx="12" cy="12" r="3" />
+                        </svg>
+                    }
+                </button>
+            </div>
             <button class="btn btn-primary" @onclick="ResetPassword">确认重置</button>
             <button class="btn btn-outline-secondary" @onclick="() => _resetTarget = null">取消</button>
         </div>
@@ -53,8 +77,34 @@
     <div class="panel-title">新建用户</div>
     <div class="row g-2 align-items-end">
         <div class="col-md-3"><label class="form-label small mb-1">用户名</label><input class="form-control" @bind="_newUserName" /></div>
-        <div class="col-md-3"><label class="form-label small mb-1">显示名</label><input class="form-control" @bind="_newDisplayName" /></div>
-        <div class="col-md-2"><label class="form-label small mb-1">初始密码</label><input class="form-control" type="password" @bind="_newPassword2" /></div>
+        <div class="col-md-2"><label class="form-label small mb-1">显示名</label><input class="form-control" @bind="_newDisplayName" /></div>
+        <div class="col-md-3">
+            <label class="form-label small mb-1">初始密码</label>
+            <div class="input-group">
+                <input class="form-control" type="@(_showNewPassword ? "text" : "password")" autocomplete="new-password" @bind="_newPassword2" />
+                <button type="button" class="btn btn-outline-secondary pwd-eye"
+                        title="@(_showNewPassword ? "隐藏密码" : "显示密码")"
+                        aria-label="@(_showNewPassword ? "隐藏密码" : "显示密码")"
+                        @onclick="() => _showNewPassword = !_showNewPassword">
+                    @if (_showNewPassword)
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                            <circle cx="12" cy="12" r="3" />
+                        </svg>
+                    }
+                </button>
+            </div>
+        </div>
         <div class="col-md-2">
             <label class="form-label small mb-1">角色</label>
             <select class="form-select" @bind="_newRole">
@@ -77,6 +127,8 @@
     private string _newDisplayName = "";
     private string _newPassword2 = "";
     private UserRole _newRole = UserRole.Operator;
+    private bool _showResetPassword;
+    private bool _showNewPassword;
 
     protected override async Task OnInitializedAsync() => await Refresh();
 
@@ -84,6 +136,7 @@
     {
         _resetTarget = userName;
         _newPassword = "";
+        _showResetPassword = false;
     }
 
     private async Task Refresh()
@@ -117,6 +170,7 @@
         await Run(() => UserMgmt.ResetPasswordAsync(Session.Current!, _resetTarget!, _newPassword),
             $"已重置 {_resetTarget} 的密码，登录锁定已清零。");
         _resetTarget = null;
+        _showResetPassword = false;
     }
 
     private async Task CreateUser()
@@ -124,6 +178,7 @@
         await Run(() => UserMgmt.CreateUserAsync(Session.Current!, _newUserName, _newDisplayName, _newPassword2, _newRole),
             $"用户 {_newUserName} 创建成功。");
         _newUserName = _newDisplayName = _newPassword2 = "";
+        _showNewPassword = false;
     }
 
     private static string RoleText(UserRole r) => r switch

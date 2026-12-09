@@ -2,6 +2,7 @@
 @inject AuthService Auth
 @inject WebSession Session
 @inject NavigationManager Nav
+@inject IJSRuntime JS
 
 <PageTitle>登录 - 液压站监控系统</PageTitle>
 
@@ -12,12 +13,53 @@
 
         <div class="mb-3">
             <label class="form-label">用户名</label>
-            <input class="form-control" @bind="_userName" @bind:event="oninput" autocomplete="username" />
+            <div class="position-relative">
+                <input class="form-control" @bind="_userName" @bind:event="oninput" autocomplete="username"
+                       @onfocus="ShowSuggestions" @onblur="HideSuggestions" @onkeydown="OnUserNameKeyDown" />
+                @if (_showSuggestions && FilteredAccounts().Count > 0)
+                {
+                    <ul class="login-suggest">
+                        @foreach (var name in FilteredAccounts())
+                        {
+                            <li @onmousedown:preventDefault="true" @onmousedown="() => SelectAccount(name)">
+                                <span>@name</span>
+                            </li>
+                        }
+                        <li class="login-suggest-clear" @onmousedown:preventDefault="true" @onmousedown="ClearRemembered">
+                            清除账号记忆
+                        </li>
+                    </ul>
+                }
+            </div>
         </div>
         <div class="mb-3">
             <label class="form-label">密码</label>
-            <input class="form-control" type="password" @bind="_password" @bind:event="oninput"
-                   autocomplete="current-password" @onkeydown="OnKeyDown" />
+            <div class="input-group">
+                <input class="form-control" type="@(_showPassword ? "text" : "password")" @ref="_passwordInput"
+                       @bind="_password" @bind:event="oninput"
+                       autocomplete="current-password" @onkeydown="OnKeyDown" />
+                <button type="button" class="btn btn-outline-secondary pwd-eye"
+                        title="@(_showPassword ? "隐藏密码" : "显示密码")"
+                        aria-label="@(_showPassword ? "隐藏密码" : "显示密码")"
+                        @onclick="() => _showPassword = !_showPassword">
+                    @if (_showPassword)
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
+                            <line x1="1" y1="1" x2="23" y2="23" />
+                        </svg>
+                    }
+                    else
+                    {
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                            <circle cx="12" cy="12" r="3" />
+                        </svg>
+                    }
+                </button>
+            </div>
         </div>
 
         @if (!string.IsNullOrEmpty(_error))
@@ -36,10 +78,73 @@
     private string _password = "";
     private string? _error;
     private bool _busy;
+    private bool _showPassword;
+    private bool _showSuggestions;
+    private bool _prefsLoaded;
+    private ElementReference _passwordInput;
+    private List<string> _remembered = new();
 
     protected override void OnInitialized()
     {
         if (Session.IsAuthenticated) Nav.NavigateTo("/");
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        // 登录页预渲染阶段无法访问浏览器 localStorage，等交互连接建立后再读取
+        if (!firstRender || _prefsLoaded) return;
+        _prefsLoaded = true;
+        try
+        {
+            _remembered = (await JS.InvokeAsync<string[]?>("hydraulicLoginPrefs.get"))?.ToList() ?? new();
+            if (_remembered.Count > 0 && string.IsNullOrEmpty(_userName))
+            {
+                _userName = _remembered[0];
+            }
+            StateHasChanged();
+        }
+        catch (Exception)
+        {
+            // 本地存储不可用时不影响正常登录
+        }
+    }
+
+    private List<string> FilteredAccounts()
+    {
+        var keyword = _userName.Trim();
+        if (keyword.Length == 0) return _remembered.Take(8).ToList();
+        return _remembered
+            .Where(n => n.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(n => n.StartsWith(keyword, StringComparison.OrdinalIgnoreCase))
+            .Take(8)
+            .ToList();
+    }
+
+    private void ShowSuggestions() => _showSuggestions = FilteredAccounts().Count > 0;
+
+    private void HideSuggestions() => _showSuggestions = false;
+
+    private void SelectAccount(string name)
+    {
+        _userName = name;
+        _showSuggestions = false;
+        _ = _passwordInput.FocusAsync();
+    }
+
+    private async Task ClearRemembered()
+    {
+        try { _remembered = (await JS.InvokeAsync<string[]>("hydraulicLoginPrefs.clear")).ToList(); }
+        catch (Exception) { _remembered = new(); }
+        _showSuggestions = false;
+    }
+
+    private async Task OnUserNameKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            _showSuggestions = false;
+            await _passwordInput.FocusAsync();
+        }
     }
 
     private async Task OnKeyDown(KeyboardEventArgs e)
@@ -63,6 +168,7 @@
             var result = await Auth.LoginAsync(_userName.Trim(), _password);
             if (result.Succeeded)
             {
+                await RememberUserNameAsync(_userName.Trim());
                 Session.SignIn(result.Session!);
                 Nav.NavigateTo("/");
                 return;
@@ -85,5 +191,11 @@
         {
             _busy = false;
         }
+    }
+
+    private async Task RememberUserNameAsync(string userName)
+    {
+        try { _remembered = (await JS.InvokeAsync<string[]>("hydraulicLoginPrefs.add", userName)).ToList(); }
+        catch (Exception) { /* 记不住用户名不影响登录 */ }
     }
 }
