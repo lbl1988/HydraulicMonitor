@@ -124,29 +124,14 @@ body { background: #f0f2f5; margin: 0; }
     width: 380px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
 }
 
-/* 密码可见性开关：浅灰填充输入框 + 内嵌线框眼睛 */
+/* 密码可见性开关：仅内嵌眼睛图标，不改变输入框本身样式 */
 .password-wrap { position: relative; }
-.password-wrap .form-control {
-    height: 52px;
-    padding: 0 52px 0 18px;
-    border: 1px solid transparent;
-    border-radius: 8px;
-    background-color: #e9edf5;
-    color: #111827;
-    font-size: 1.1rem;
-    box-shadow: none;
-}
-.password-wrap .form-control:focus {
-    border-color: transparent;
-    background-color: #e9edf5;
-    box-shadow: 0 0 0 3px rgba(148, 163, 184, .18);
-}
-.password-wrap .form-control::placeholder { color: #8994a5; }
+.password-wrap .form-control { padding-right: 48px; }
 .password-wrap .pwd-eye {
-    position: absolute; z-index: 2; top: 50%; right: 10px;
+    position: absolute; z-index: 2; top: 50%; right: 6px;
     transform: translateY(-50%);
     display: flex; align-items: center; justify-content: center;
-    width: 36px; height: 40px; padding: 0;
+    width: 36px; height: 36px; padding: 0;
     border: 0; border-radius: 4px;
     background: transparent; color: #7b8794;
     box-shadow: none; outline: none; cursor: pointer;
@@ -155,7 +140,7 @@ body { background: #f0f2f5; margin: 0; }
 .password-wrap .pwd-eye:focus-visible {
     outline: 2px solid #a5b0bd; outline-offset: -2px;
 }
-.password-wrap .pwd-eye svg { width: 26px; height: 22px; stroke-width: 1.7; }
+.password-wrap .pwd-eye svg { width: 26px; height: 26px; stroke-width: 2; }
 
 /* 登录页记忆账号候选 */
 .login-suggest {
