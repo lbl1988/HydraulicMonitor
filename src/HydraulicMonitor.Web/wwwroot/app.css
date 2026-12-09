@@ -124,23 +124,23 @@ body { background: #f0f2f5; margin: 0; }
     width: 380px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
 }
 
-/* 密码可见性开关：仅内嵌眼睛图标，不改变输入框本身样式 */
+/* 密码可见性开关：与 segment-curing 登录页一致 */
 .password-wrap { position: relative; }
-.password-wrap .form-control { padding-right: 48px; }
+.password-wrap .form-control { padding-right: 44px; }
 .password-wrap .pwd-eye {
     position: absolute; z-index: 2; top: 50%; right: 6px;
     transform: translateY(-50%);
     display: flex; align-items: center; justify-content: center;
-    width: 36px; height: 36px; padding: 0;
+    width: 32px; height: 32px; padding: 0;
     border: 0; border-radius: 4px;
-    background: transparent; color: #7b8794;
+    background: transparent; color: #94a3b8;
     box-shadow: none; outline: none; cursor: pointer;
 }
-.password-wrap .pwd-eye:hover { color: #7b8794; background: transparent; }
+.password-wrap .pwd-eye:hover { color: #94a3b8; background: transparent; }
 .password-wrap .pwd-eye:focus-visible {
     outline: 2px solid #a5b0bd; outline-offset: -2px;
 }
-.password-wrap .pwd-eye svg { width: 26px; height: 26px; stroke-width: 2; }
+.password-wrap .pwd-eye svg { width: 20px; height: 20px; stroke-width: 1.8; }
 
 /* 登录页记忆账号候选 */
 .login-suggest {
