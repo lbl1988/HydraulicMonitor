@@ -34,11 +34,11 @@
         </div>
         <div class="mb-3">
             <label class="form-label">密码</label>
-            <div class="input-group">
+            <div class="password-wrap">
                 <input class="form-control" type="@(_showPassword ? "text" : "password")" @ref="_passwordInput"
                        @bind="_password" @bind:event="oninput"
                        autocomplete="current-password" @onkeydown="OnKeyDown" />
-                <button type="button" class="btn btn-outline-secondary pwd-eye"
+                <button type="button" class="pwd-eye"
                         title="@(_showPassword ? "隐藏密码" : "显示密码")"
                         aria-label="@(_showPassword ? "隐藏密码" : "显示密码")"
                         @onclick="() => _showPassword = !_showPassword">

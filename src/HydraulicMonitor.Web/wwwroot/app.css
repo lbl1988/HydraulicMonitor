@@ -124,13 +124,23 @@ body { background: #f0f2f5; margin: 0; }
     width: 380px; box-shadow: 0 4px 16px rgba(0,0,0,.12);
 }
 
-/* 密码可见性开关 */
-.input-group .pwd-eye {
+/* 密码可见性开关：嵌入输入框右侧，无边框、无底色 */
+.password-wrap { position: relative; }
+.password-wrap .form-control { padding-right: 44px; }
+.password-wrap .pwd-eye {
+    position: absolute; z-index: 2; top: 50%; right: 4px;
+    transform: translateY(-50%);
     display: flex; align-items: center; justify-content: center;
-    width: 44px; padding: 0; color: #6b7280;
+    width: 36px; height: 36px; padding: 0;
+    border: 0; border-radius: 4px;
+    background: transparent; color: #6b7280;
+    box-shadow: none; outline: none; cursor: pointer;
 }
-.input-group .pwd-eye:hover { color: #1b6ec2; }
-.input-group .pwd-eye svg { width: 18px; height: 18px; }
+.password-wrap .pwd-eye:hover { color: #1b6ec2; background: transparent; }
+.password-wrap .pwd-eye:focus-visible {
+    outline: 2px solid #86b7fe; outline-offset: -2px;
+}
+.password-wrap .pwd-eye svg { width: 20px; height: 20px; stroke-width: 1.8; }
 
 /* 登录页记忆账号候选 */
 .login-suggest {

@@ -42,10 +42,10 @@
     <div class="panel" style="max-width:560px">
         <div class="panel-title">重置密码：@_resetTarget</div>
         <div class="d-flex gap-2 align-items-start">
-            <div class="input-group" style="max-width:320px">
+            <div class="password-wrap" style="max-width:320px">
                 <input class="form-control" type="@(_showResetPassword ? "text" : "password")" placeholder="新密码"
                        autocomplete="new-password" @bind="_newPassword" />
-                <button type="button" class="btn btn-outline-secondary pwd-eye"
+                <button type="button" class="pwd-eye"
                         title="@(_showResetPassword ? "隐藏密码" : "显示密码")"
                         aria-label="@(_showResetPassword ? "隐藏密码" : "显示密码")"
                         @onclick="() => _showResetPassword = !_showResetPassword">
@@ -80,9 +80,9 @@
         <div class="col-md-2"><label class="form-label small mb-1">显示名</label><input class="form-control" @bind="_newDisplayName" /></div>
         <div class="col-md-3">
             <label class="form-label small mb-1">初始密码</label>
-            <div class="input-group">
+            <div class="password-wrap">
                 <input class="form-control" type="@(_showNewPassword ? "text" : "password")" autocomplete="new-password" @bind="_newPassword2" />
-                <button type="button" class="btn btn-outline-secondary pwd-eye"
+                <button type="button" class="pwd-eye"
                         title="@(_showNewPassword ? "隐藏密码" : "显示密码")"
                         aria-label="@(_showNewPassword ? "隐藏密码" : "显示密码")"
                         @onclick="() => _showNewPassword = !_showNewPassword">
