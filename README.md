@@ -4,7 +4,7 @@
 
 默认端口 **8080**（可通过 `PORT` 环境变量覆盖）。
 
-> 管片养护监控系统已独立拆分到：[segmentCuringSystem](https://github.com/lbl1988/segmentCuringSystem)
+> 线上演示地址：https://hydraulic-monitor.onrender.com/
 
 ---
 
